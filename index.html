@@ -146,6 +146,7 @@ function asleepHours(night) {
 // ---------- Charts ----------
 function lineChart(el, pts) {
   const W = 320, H = 120, pad = 14;
+  if (pts.length < 2) { el.innerHTML = pts.length ? '<circle cx="160" cy="60" r="4" fill="var(--red)"/>' : ''; return; }
   const ys = pts.map(p => p.bpm), min = Math.min(...ys) - 5, max = Math.max(...ys) + 5;
   const x = i => pad + i * (W - 2 * pad) / Math.max(pts.length - 1, 1);
   const y = v => H - pad - (v - min) * (H - 2 * pad) / (max - min);
@@ -154,10 +155,11 @@ function lineChart(el, pts) {
     <text class="lbl" x="2" y="10">${Math.round(max)}</text><text class="lbl" x="2" y="${H - 2}">${Math.round(min)}</text>`;
 }
 function barChart(el, items, key, color) {
-  const W = 320, H = 120, gap = 8, bw = (W - gap * (items.length + 1)) / items.length;
+  const W = 320, H = 120, gap = 8, bw = Math.min(40, (W - gap * (items.length + 1)) / items.length);
+  const offset = (W - (items.length * bw + gap * (items.length - 1))) / 2;
   const max = Math.max(...items.map(i => i[key])) || 1;
   el.innerHTML = items.map((it, i) => {
-    const h = (it[key] / max) * (H - 28), bx = gap + i * (bw + gap);
+    const h = (it[key] / max) * (H - 28), bx = offset + i * (bw + gap);
     return `<rect x="${bx}" y="${H - 16 - h}" width="${bw}" height="${h}" rx="4" fill="${color}"/>
       <text class="lbl" x="${bx + bw / 2}" y="${H - 3}" text-anchor="middle">${it.day}</text>`;
   }).join('');
@@ -240,7 +242,13 @@ async function render() {
     const hr = data.heartRate || [], st = data.steps || [];
     nights = data.sleep || [];
     if (hr.length) { $('hrNow').innerHTML = hr[hr.length - 1].bpm + '<small> bpm</small>'; lineChart($('hrChart'), hr); }
-    if (st.length) { $('stepsToday').innerHTML = st[st.length - 1].count.toLocaleString() + '<small> today</small>'; barChart($('stepsChart'), st, 'count', 'var(--green)'); }
+    if (st.length) {
+      const d = new Date(), ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const lastDay = st[st.length - 1];
+      const todayCount = (!lastDay.date || lastDay.date === ymd) ? lastDay.count : 0;
+      $('stepsToday').innerHTML = todayCount.toLocaleString() + '<small> today</small>';
+      barChart($('stepsChart'), st, 'count', 'var(--green)');
+    }
     if (nights.length) {
       const last = asleepHours(nights[nights.length - 1]);
       $('sleepLast').innerHTML = fmt(Math.round(last * 60)) + '<small> last night</small>';
